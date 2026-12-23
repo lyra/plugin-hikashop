@@ -1,3 +1,6 @@
+2.2.2, 2026-12-23:
+- Bug fix: Verify signature before restoring customer session.
+
 2.2.1, 2026-09-15:
 - Bug fix: Remove BOM from script.install.php file.
 

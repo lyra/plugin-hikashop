@@ -34,6 +34,7 @@ $lang->load('plg_hikashoppayment_payzen', dirname(__FILE__));
 
 // Load gateway API.
 require_once rtrim(JPATH_ADMINISTRATOR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_payzen' . DIRECTORY_SEPARATOR . 'classes/sdk-autoload.php';
+require_once rtrim(JPATH_ADMINISTRATOR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_payzen' . DIRECTORY_SEPARATOR . 'classes/checkout-session.php';
 
 // Load plugin features class.
 if (! class_exists('com_payzenInstallerScript')) {
@@ -126,7 +127,7 @@ class plgHikashoppaymentPayzen extends hikashopPaymentPlugin
 
         $this->vars = array(
             'amount' => $payzenCurrency->convertAmountToInteger($amount),
-            'contrib' => 'HikaShop_2.x-6.x_2.2.1/' . JVERSION . '_' . $config->get('version') . '/' . PayzenApi::shortPhpVersion(),
+            'contrib' => 'HikaShop_2.x-6.x_2.2.2/' . JVERSION . '_' . $config->get('version') . '/' . PayzenApi::shortPhpVersion(),
             'currency' => $payzenCurrency->getNum(),
             'language' => $payzenLanguage,
             'order_id' => $order->order_number,
@@ -166,6 +167,8 @@ class plgHikashoppaymentPayzen extends hikashopPaymentPlugin
             $this->vars[$param] = $this->payment_params->$paramName;
         }
 
+        PayzenCheckoutSession::remember($app, $order);
+
         return $this->showPage('end');
     }
 
@@ -196,17 +199,6 @@ class plgHikashoppaymentPayzen extends hikashopPaymentPlugin
                 }
             }
         }
-
-        // Load user.
-        $custId = $input->getInt('vads_cust_id');
-        $user = $custId
-            ? Factory::getContainer()->get(\Joomla\CMS\User\UserFactoryInterface::class)->loadUserById($custId)
-            : $app->getIdentity();
-
-        // Set user to current session.
-        $session = $app->getSession();
-        $session->set('user', $user);
-        $app->setUserState('user', $user);
 
         // Load payment method parameters.
         $pluginsClass = hikashop::get('class.plugins');
@@ -270,6 +262,10 @@ class plgHikashoppaymentPayzen extends hikashopPaymentPlugin
                 $app->redirect(hikashop_completeLink('order' . $urlItemId, false, true));
                 die();
             }
+        }
+
+        if (! $fromServer) {
+            PayzenCheckoutSession::restore($app, $order, $this);
         }
 
         if ($element->payment_params->payzen_ctx_mode === 'TEST' && $this->plugin_features['prodfaq']) {
